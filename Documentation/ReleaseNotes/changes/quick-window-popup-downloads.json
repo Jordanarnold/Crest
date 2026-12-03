@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "quick-window-popup-downloads",
+      "category": "fixed",
+      "message": "Download buttons that open a new window before downloading, as SharePoint's does, now download from a Quick Window or Peek instead of doing nothing.",
+      "platforms": ["mac"]
+    }
+  ]
+}

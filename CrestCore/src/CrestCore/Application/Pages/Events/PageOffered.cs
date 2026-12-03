@@ -25,7 +25,14 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
     ///   opener, and closes itself when it is done.
     /// - A Quick Window's or Peek's page keeps the other pages it opens. The engine
     ///   closes the offered page, and the page that opened it loads its web
-    ///   address, as a popup there does on every engine.
+    ///   address, as a popup there does on every engine. Crest opens no
+    ///   window the person did not ask for, so none opens here.
+    /// - One heading to no address it can load yet, the empty document a
+    ///   script fills or points elsewhere, as a sharing site's Download does,
+    ///   is held out of sight where the platform hosts such a page, until its
+    ///   first navigation decides it: a download goes on without it, a web
+    ///   address loads in the page that opened it, and the held page goes
+    ///   either way, or once its time is up or its opener goes.
     /// - A tab's page opens a tab after its own, in the Space and window
     ///   showing it, which going back from its first entry closes back to.
     ///   A pinned tab a group shares keeps one page for the group, so the
@@ -57,8 +64,10 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
             return;
         }
         if (source is { TabId: null }) {
+            if (!LoadsInPlace(Url) && pages.Device.Platform.Pages.HoldsUnaddressedPopups && Held(pages, engine, source, turn))
+                return;
             turn.Issue(engine, new RejectOfferedPage(OfferId));
-            LoadInSource(pages, source, turn);
+            LoadInSource(pages, source, Url, turn);
             return;
         }
         if (!Adopted(pages, engine, source, turn)) turn.Issue(engine, new RejectOfferedPage(OfferId));
@@ -120,19 +129,41 @@ public sealed record PageOffered(Guid OfferId, Guid ProfileId, Guid? SourcePageI
         return true;
     }
 
-    /// A Quick Window's or Peek's page loads the address a page it opened was
-    /// heading to: a web address, or the empty document at a fragment its
-    /// opener named, which is an address on every engine. One whose engine
+    /// Holds the offered page out of sight for the Quick Window's or Peek's
+    /// page `source`, in its Space and window, until its first navigation
+    /// decides where it goes, and answers whether the Space took it. Nothing
+    /// shows it: the platform only hosts it, so its navigations reach the
+    /// core.
+    private bool Held(Pages pages, Engine engine, Page source, PageTurn turn) {
+        if (!source.Phase.HoldsEnginePage || pages.Device.Attached(source.WorkspaceId) is not { } workspace
+            || Hostable(workspace, source.SpaceId) is not { } space || space.ProfileId != ProfileId)
+            return false;
+        var page = new Page(pages.Ids.Next(), engine, space.ProfileId, source.WorkspaceId, space.Id, tabId: null, source.WindowId,
+            source.Transient, openedByPage: true) { HeldOffer = (source.Id, pages.HeldOfferDeadline) };
+        pages.Add(page);
+        turn.Changes.Publish(new PageOpened(page.State));
+        turn.Changes.Publish(new OfferedPageHeld(page.Id, source.Id, source.WorkspaceId));
+        turn.Issue(engine, new AdoptOfferedPage(page.Id, OfferId, page.ProfileId, workspace.IsPrivateBrowsing, source.WindowId));
+        return true;
+    }
+
+    /// Whether a Quick Window's or Peek's page can load `url` in place: a web
+    /// address, or the empty document at a fragment its opener named, which
+    /// is an address on every engine. The bare empty document an engine
+    /// reports for a window that has no address yet is none.
+    internal static bool LoadsInPlace(string url) =>
+        new WebAddress(url).Origin is not null || url.StartsWith(AddressResolution.AboutBlank + "#", StringComparison.Ordinal);
+
+    /// A Quick Window's or Peek's page loads `url`, the address a page it
+    /// opened was heading to, when it can load it in place. One whose engine
     /// holds no page, whose Space may not show it now, or any other address
-    /// loads nothing, as the bare empty document an engine reports for a
-    /// window that has no address yet does.
-    private void LoadInSource(Pages pages, Page source, PageTurn turn) {
-        if (!source.Phase.HoldsEnginePage
-            || new WebAddress(Url).Origin is null && !Url.StartsWith(AddressResolution.AboutBlank + "#", StringComparison.Ordinal)
+    /// loads nothing.
+    internal static void LoadInSource(Pages pages, Page source, string url, PageTurn turn) {
+        if (!source.Phase.HoldsEnginePage || !LoadsInPlace(url)
             || pages.Device.Attached(source.WorkspaceId) is not { } workspace || Hostable(workspace, source.SpaceId) is null)
             return;
-        pages.Update(source, turn.Changes, () => source.Load(Url));
-        turn.Issue(source.Engine, new LoadPage(source.Id, Url));
+        pages.Update(source, turn.Changes, () => source.Load(url));
+        turn.Issue(source.Engine, new LoadPage(source.Id, url));
     }
 
     /// The Space that takes what the tab page `source` opens: the one its

@@ -44,6 +44,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// The most restore states the core holds; past it, the oldest goes.
     private const int MaximumRestoreStates = 64;
     private static readonly TimeSpan QuickWindowHandoffLifetime = TimeSpan.FromSeconds(30);
+    /// How long a page held out of sight for its first navigation waits for
+    /// one: long enough for a slow server to answer a download.
+    private static readonly TimeSpan HeldOfferLifetime = TimeSpan.FromSeconds(60);
 
     #endregion
 
@@ -94,6 +97,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     internal IIdSource Ids => ids;
 
     internal DateTimeOffset QuickWindowHandoffDeadline => clock.Now + QuickWindowHandoffLifetime;
+    internal DateTimeOffset HeldOfferDeadline => clock.Now + HeldOfferLifetime;
 
     /// Every page the core hosts.
     public IReadOnlyCollection<Page> All => open.Values;
@@ -261,10 +265,34 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// Releases abandoned offers, incomplete moves, and promotions whose
     /// new tab will load the address itself. A stranded page may have popups of its own.
     internal void PruneQuickWindowHandoffs(PageTurn turn) {
+        PruneHeldOffers(turn);
         if (!device.Platform.Pages.TracksOfferedWindowHandoffs) return;
         while (open.Values.FirstOrDefault(page => page.WindowHandoff?.IsStranded(this) == true
             || page.QuickWindowPromotionDeadline <= clock.Now) is { } stranded)
             new ReleasePage(stranded.Id, KeepsState: false).Apply(this, turn);
+    }
+
+    /// Lets go of each page held out of sight whose first navigation never
+    /// came in time, or whose Quick Window or Peek went first.
+    private void PruneHeldOffers(PageTurn turn) {
+        while (open.Values.FirstOrDefault(page => page.HeldOffer is { } held
+            && (held.Until <= clock.Now || Hosted(held.SourcePageId) is not { Phase.HoldsEnginePage: true })) is { } stranded)
+            ReleaseHeld(stranded, turn);
+    }
+
+    /// Lets go of the page held out of sight that started the download
+    /// `sourcePageId` names: its first navigation became the download, which
+    /// goes on without it.
+    internal void ReleaseHeldDownload(Guid? sourcePageId, PageTurn turn) {
+        if (sourcePageId is { } pageId && Hosted(pageId) is { HeldOffer: not null } held) ReleaseHeld(held, turn);
+    }
+
+    /// Lets go of `page`, held out of sight, at once: its engine closes it,
+    /// and whatever hosts it lets it go.
+    internal void ReleaseHeld(Page page, PageTurn turn) {
+        page.HeldOffer = null;
+        turn.Changes.Publish(new TransientPageClosed(page.Id, page.WorkspaceId));
+        new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
     }
 
     /// Closes what owns `page`, as the person closing it would. Its tab closes

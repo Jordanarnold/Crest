@@ -522,6 +522,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     public enginePreferencesChanged(): void {}
     public navigationRecorded(): void {}
     public offeredPageAdopted(): void {}
+    public offeredPageHeld(): void {}
     public pageRehosted(): void {}
     public pageUnloaded(): void {}
     /** The window hears this through `CoreState.subscribe` and posts a notice for its shown page. */

@@ -26,6 +26,7 @@ struct CoreChangeBatch {
     var openedTabs: [TabsOpened] = []
     var broughtForward: [WindowBroughtForward] = []
     var adoptedWindows: [OfferedWindowAdopted] = []
+    var heldPages: [OfferedPageHeld] = []
     var closedTransientPages: [TransientPageClosed] = []
     var closesReady: [CloseReady] = []
     var dataDeleted: [DataDeleted] = []

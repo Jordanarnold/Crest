@@ -11,10 +11,12 @@ namespace CrestCore.Contracts;
 public sealed record PageCloseRequested(Guid PageId) : PageEvent(PageId) {
     #region Actions - Pages
 
-    /// A live page another page opened closes its owner; any other request
-    /// changes nothing.
+    /// A live page another page opened closes its owner; a page held out of
+    /// sight, whose only navigation became a download, goes; any other
+    /// request changes nothing.
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
-        if (page.Phase == PagePhase.Live && page.OpenedByPage) pages.CloseOwner(page, turn);
+        if (page.HeldOffer is not null) pages.ReleaseHeld(page, turn);
+        else if (page.Phase == PagePhase.Live && page.OpenedByPage) pages.CloseOwner(page, turn);
     }
 
     #endregion

@@ -53,6 +53,12 @@ internal sealed class PageRules {
     /// Whether the platform can capture the navigation failure view it draws over the page.
     internal bool SupportsFailureCapture { get; }
 
+    /// Whether the platform hosts a page a Quick Window or Peek opened with
+    /// no address yet out of sight, as the Mac does, so the core can hold it
+    /// for its first navigation (`OfferedPageHeld`). Elsewhere the core
+    /// refuses such a page.
+    internal bool HoldsUnaddressedPopups { get; }
+
     #endregion
 
     #region Constructors
@@ -70,7 +76,8 @@ internal sealed class PageRules {
         bool requiresMainFrameForElementPicker,
         bool opensInspectorNetworkPanel,
         bool supportsFullPageCapture,
-        bool supportsFailureCapture) {
+        bool supportsFailureCapture,
+        bool holdsUnaddressedPopups) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsAutomaticPictureInPicture = supportsAutomaticPictureInPicture;
@@ -83,6 +90,7 @@ internal sealed class PageRules {
         OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
         SupportsFullPageCapture = supportsFullPageCapture;
         SupportsFailureCapture = supportsFailureCapture;
+        HoldsUnaddressedPopups = holdsUnaddressedPopups;
     }
 
     #endregion

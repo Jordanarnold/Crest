@@ -290,6 +290,78 @@ public sealed partial class BrowserContractsTests {
         Refused(new PageOffered(Guid.NewGuid(), ProfileId(open), null, window, SpaceId(open), "https://deleting.example/", true));
     }
 
+    /// A Quick Window opens no window of its own, yet a Download that opens
+    /// an empty window and then points it at a file, as a sharing site's
+    /// does, still downloads: the core holds that window out of sight until
+    /// its first navigation decides where it goes.
+    [Fact]
+    public void AnEmptyWindowAQuickWindowOpensIsHeldUntilItDownloadsOrLoadsInPlace() {
+        var session = TwoSpaceSession();
+        var (space, profile) = (SpaceId(session["spaces"]![0]!), ProfileId(session["spaces"]![0]!));
+        var (app, engine, binding, workspace, window) = PageHost(session);
+        using var disposal = app;
+        var quick = Guid.NewGuid();
+        app.Send(new OpenPage(quick, workspace, space, null, window, TransientPresentation.QuickWindow));
+        app.Report(engine, new PageCreated(quick));
+        app.Drain();
+        Guid Held() {
+            var offer = Guid.NewGuid();
+            app.Report(engine, new PageOffered(offer, profile, quick, window, SpaceId: null, "about:blank", Foreground: true));
+            var changes = app.Drain();
+            Assert.Empty(changes.OfType<OfferedWindowAdopted>());
+            Assert.Empty(changes.OfType<OfferedPageAdopted>());
+            var held = Assert.Single(changes.OfType<OfferedPageHeld>());
+            Assert.Equal((quick, workspace), (held.SourcePageId, held.WorkspaceId));
+            Assert.Equal(new AdoptOfferedPage(held.PageId, offer, profile, IsPrivate: false, window), binding.Commands[^1]);
+            app.Report(engine, new PageCreated(held.PageId));
+            app.Drain();
+            return held.PageId;
+        }
+
+        // Its navigation became a download: the download goes on, and the
+        // held page goes without the Quick Window loading anything.
+        var downloading = Held();
+        app.Report(engine, new EngineDownloadChanged(Transfer(profile, downloading, EngineDownloadState.Downloading)));
+        var downloaded = app.Drain();
+        Assert.Contains(new TransientPageClosed(downloading, workspace), downloaded);
+        Assert.Contains(new PageRemoved(downloading), downloaded);
+        Assert.Contains(binding.Commands, command => command is ClosePage { PageId: var id } && id == downloading);
+        Assert.DoesNotContain(binding.Commands, command => command is LoadPage { PageId: var id } && id == quick);
+
+        // Its navigation reached a web address: the Quick Window loads it in
+        // place, and the held page goes. The empty document it starts on
+        // decides nothing.
+        var linking = Held();
+        const string linked = "https://linked.example/";
+        app.Report(engine, new NavigationCommitted(linking, "about:blank", SameDocument: false));
+        Assert.NotNull(app.Pages.Hosted(linking));
+        app.Report(engine, new NavigationCommitted(linking, linked, SameDocument: false));
+        Assert.Contains(new PageRemoved(linking), app.Drain());
+        Assert.Contains(new LoadPage(quick, linked), binding.Commands);
+        Assert.Null(app.Pages.Hosted(linking));
+
+        // A page still held when its Quick Window goes goes with it.
+        var orphaned = Held();
+        app.Send(new ReleasePage(quick, KeepsState: false));
+        Assert.Null(app.Pages.Hosted(orphaned));
+
+        // iPhone and iPad host no page out of sight, so a Quick Window's
+        // page there refuses an empty window and loads nothing.
+        var phoneSession = TwoSpaceSession();
+        var (phoneSpace, phoneProfile) = (SpaceId(phoneSession["spaces"]![0]!), ProfileId(phoneSession["spaces"]![0]!));
+        var (phone, phoneEngine, phoneBinding, phoneWorkspace, phoneWindow) = PageHost(phoneSession, platform: DevicePlatform.Mobile);
+        using var phoneDisposal = phone;
+        var phoneQuick = Guid.NewGuid();
+        phone.Send(new OpenPage(phoneQuick, phoneWorkspace, phoneSpace, null, phoneWindow, TransientPresentation.QuickWindow));
+        phone.Report(phoneEngine, new PageCreated(phoneQuick));
+        phone.Drain();
+        var phoneOffer = Guid.NewGuid();
+        phone.Report(phoneEngine, new PageOffered(phoneOffer, phoneProfile, phoneQuick, phoneWindow, SpaceId: null, "about:blank",
+            Foreground: true));
+        Assert.Equal(new RejectOfferedPage(phoneOffer), phoneBinding.Commands[^1]);
+        Assert.Empty(phone.Drain().OfType<OfferedPageHeld>());
+    }
+
     [Fact]
     public void AStagedLinkLoadsOnlyInANewPageOfItsSourcesEngineAndProfile() {
         var session = TwoSpaceSession();

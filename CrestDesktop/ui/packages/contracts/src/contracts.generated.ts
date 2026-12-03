@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xf5, 0x1a, 0xec, 0xed, 0x0c, 0x84, 0xbc, 0xe0, 0x48, 0x2f, 0x04, 0x92, 0x3c, 0x9c, 0x25, 0xd1, 0xf5, 0xc8, 0x9b, 0x54, 0xd1, 0xee, 0x97, 0xe9, 0x30, 0x77, 0x08, 0x3f, 0xd4, 0xd0, 0x5e, 0x1f);
+export const fingerprint = Uint8Array.of(0xb8, 0x58, 0x83, 0x72, 0x2f, 0x56, 0x47, 0x5b, 0x42, 0x7b, 0x57, 0xb0, 0xfd, 0x8b, 0xe9, 0x39, 0xd1, 0xe5, 0xd5, 0x4d, 0xbd, 0xde, 0x96, 0x1a, 0x23, 0xd1, 0xd1, 0xbb, 0x97, 0x64, 0x16, 0xa1);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -19195,6 +19195,16 @@ export function OfferedPageAdopted(fields: Omit<OfferedPageAdopted, "$kind">): O
     return { $kind: "OfferedPageAdopted", ...fields };
 }
 
+export interface OfferedPageHeld {
+    readonly $kind: "OfferedPageHeld";
+    readonly pageId: string;
+    readonly sourcePageId: string;
+    readonly workspaceId: string;
+}
+export function OfferedPageHeld(fields: Omit<OfferedPageHeld, "$kind">): OfferedPageHeld {
+    return { $kind: "OfferedPageHeld", ...fields };
+}
+
 export interface OfferedWindowAdopted {
     readonly $kind: "OfferedWindowAdopted";
     readonly pageId: string;
@@ -27171,6 +27181,7 @@ export type Change =
     | LinkPreferencesChanged
     | NavigationRecorded
     | OfferedPageAdopted
+    | OfferedPageHeld
     | OfferedWindowAdopted
     | PageChanged
     | PageOpened
@@ -27257,6 +27268,7 @@ export interface ChangePerformer<TContext = void> {
     linkPreferencesChanged(value: LinkPreferencesChanged, context: TContext): void;
     navigationRecorded(value: NavigationRecorded, context: TContext): void;
     offeredPageAdopted(value: OfferedPageAdopted, context: TContext): void;
+    offeredPageHeld(value: OfferedPageHeld, context: TContext): void;
     offeredWindowAdopted(value: OfferedWindowAdopted, context: TContext): void;
     pageChanged(value: PageChanged, context: TContext): void;
     pageOpened(value: PageOpened, context: TContext): void;
@@ -27344,6 +27356,7 @@ export function performChange<TContext = void>(value: Change, performer: ChangeP
         case "LinkPreferencesChanged": return performer.linkPreferencesChanged(value, context);
         case "NavigationRecorded": return performer.navigationRecorded(value, context);
         case "OfferedPageAdopted": return performer.offeredPageAdopted(value, context);
+        case "OfferedPageHeld": return performer.offeredPageHeld(value, context);
         case "OfferedWindowAdopted": return performer.offeredWindowAdopted(value, context);
         case "PageChanged": return performer.pageChanged(value, context);
         case "PageOpened": return performer.pageOpened(value, context);
@@ -27433,6 +27446,7 @@ export interface ChangeResponder<TContext = void, TResult = void> {
     linkPreferencesChanged?(value: LinkPreferencesChanged, context: TContext): TResult | undefined;
     navigationRecorded?(value: NavigationRecorded, context: TContext): TResult | undefined;
     offeredPageAdopted?(value: OfferedPageAdopted, context: TContext): TResult | undefined;
+    offeredPageHeld?(value: OfferedPageHeld, context: TContext): TResult | undefined;
     offeredWindowAdopted?(value: OfferedWindowAdopted, context: TContext): TResult | undefined;
     pageChanged?(value: PageChanged, context: TContext): TResult | undefined;
     pageOpened?(value: PageOpened, context: TContext): TResult | undefined;
@@ -27521,6 +27535,7 @@ export abstract class ChangeResponder<TContext = void, TResult = void> {
             case "LinkPreferencesChanged": return this.linkPreferencesChanged?.(value, context);
             case "NavigationRecorded": return this.navigationRecorded?.(value, context);
             case "OfferedPageAdopted": return this.offeredPageAdopted?.(value, context);
+            case "OfferedPageHeld": return this.offeredPageHeld?.(value, context);
             case "OfferedWindowAdopted": return this.offeredWindowAdopted?.(value, context);
             case "PageChanged": return this.pageChanged?.(value, context);
             case "PageOpened": return this.pageOpened?.(value, context);
@@ -31592,59 +31607,60 @@ export function readChange(reader: WireReader): Change {
         case 27: return readLinkPreferencesChanged(reader);
         case 28: return readNavigationRecorded(reader);
         case 29: return readOfferedPageAdopted(reader);
-        case 30: return readOfferedWindowAdopted(reader);
-        case 31: return readPageChanged(reader);
-        case 32: return readPageOpened(reader);
-        case 33: return readPagePreferencesChanged(reader);
-        case 34: return readPageRehosted(reader);
-        case 35: return readPageRemoved(reader);
-        case 36: return readPageUnloaded(reader);
-        case 37: return readPermissionAsked(reader);
-        case 38: return readPlatformActionRequested(reader);
-        case 39: return readPromptSettled(reader);
-        case 40: return readProtectedMediaUnplayable(reader);
-        case 41: return readQuitWithDownloadsAsked(reader);
-        case 42: return readReleaseNotesDue(reader);
-        case 43: return readSaved(reader);
-        case 44: return readScriptDialogAsked(reader);
-        case 45: return readSearchCatalogChanged(reader);
-        case 46: return readSessionAdopted(reader);
-        case 47: return readSetupCompletedChanged(reader);
-        case 48: return readSetupDraftChanged(reader);
-        case 49: return readSetupFinished(reader);
-        case 50: return readSetupFlowChanged(reader);
-        case 51: return readSharedPinsChanged(reader);
-        case 52: return readShortcutsChanged(reader);
-        case 53: return readSidebarChanged(reader);
-        case 54: return readSiteContentBlockingChanged(reader);
-        case 55: return readSiteControlTopActionsChanged(reader);
-        case 56: return readSitePermissionsChanged(reader);
-        case 57: return readSiteZoomChanged(reader);
-        case 58: return readSpaceLockChanged(reader);
-        case 59: return readSpaceSettingsChanged(reader);
-        case 60: return readSpacesChanged(reader);
-        case 61: return readSplitGroupsChanged(reader);
-        case 62: return readStorageFailed(reader);
-        case 63: return readSyncJournalChanged(reader);
-        case 64: return readSyncRecordsSkipped(reader);
-        case 65: return readSyncStagingFailed(reader);
-        case 66: return readTabCopied(reader);
-        case 67: return readTabFaviconAssigned(reader);
-        case 68: return readTabPagePutAway(reader);
-        case 69: return readTabSavedImageChanged(reader);
-        case 70: return readTabsChanged(reader);
-        case 71: return readTabsImported(reader);
-        case 72: return readTabsOpened(reader);
-        case 73: return readTransientPageClosed(reader);
-        case 74: return readTransientPagePromoted(reader);
-        case 75: return readWebsiteDataRead(reader);
-        case 76: return readWindowBroughtForward(reader);
-        case 77: return readWindowChanged(reader);
-        case 78: return readWindowClosed(reader);
-        case 79: return readWindowRecordsAdopted(reader);
-        case 80: return readWorkspaceChanged(reader);
-        case 81: return readWorkspaceClosed(reader);
-        case 82: return readWorkspaceOpened(reader);
+        case 30: return readOfferedPageHeld(reader);
+        case 31: return readOfferedWindowAdopted(reader);
+        case 32: return readPageChanged(reader);
+        case 33: return readPageOpened(reader);
+        case 34: return readPagePreferencesChanged(reader);
+        case 35: return readPageRehosted(reader);
+        case 36: return readPageRemoved(reader);
+        case 37: return readPageUnloaded(reader);
+        case 38: return readPermissionAsked(reader);
+        case 39: return readPlatformActionRequested(reader);
+        case 40: return readPromptSettled(reader);
+        case 41: return readProtectedMediaUnplayable(reader);
+        case 42: return readQuitWithDownloadsAsked(reader);
+        case 43: return readReleaseNotesDue(reader);
+        case 44: return readSaved(reader);
+        case 45: return readScriptDialogAsked(reader);
+        case 46: return readSearchCatalogChanged(reader);
+        case 47: return readSessionAdopted(reader);
+        case 48: return readSetupCompletedChanged(reader);
+        case 49: return readSetupDraftChanged(reader);
+        case 50: return readSetupFinished(reader);
+        case 51: return readSetupFlowChanged(reader);
+        case 52: return readSharedPinsChanged(reader);
+        case 53: return readShortcutsChanged(reader);
+        case 54: return readSidebarChanged(reader);
+        case 55: return readSiteContentBlockingChanged(reader);
+        case 56: return readSiteControlTopActionsChanged(reader);
+        case 57: return readSitePermissionsChanged(reader);
+        case 58: return readSiteZoomChanged(reader);
+        case 59: return readSpaceLockChanged(reader);
+        case 60: return readSpaceSettingsChanged(reader);
+        case 61: return readSpacesChanged(reader);
+        case 62: return readSplitGroupsChanged(reader);
+        case 63: return readStorageFailed(reader);
+        case 64: return readSyncJournalChanged(reader);
+        case 65: return readSyncRecordsSkipped(reader);
+        case 66: return readSyncStagingFailed(reader);
+        case 67: return readTabCopied(reader);
+        case 68: return readTabFaviconAssigned(reader);
+        case 69: return readTabPagePutAway(reader);
+        case 70: return readTabSavedImageChanged(reader);
+        case 71: return readTabsChanged(reader);
+        case 72: return readTabsImported(reader);
+        case 73: return readTabsOpened(reader);
+        case 74: return readTransientPageClosed(reader);
+        case 75: return readTransientPagePromoted(reader);
+        case 76: return readWebsiteDataRead(reader);
+        case 77: return readWindowBroughtForward(reader);
+        case 78: return readWindowChanged(reader);
+        case 79: return readWindowClosed(reader);
+        case 80: return readWindowRecordsAdopted(reader);
+        case 81: return readWorkspaceChanged(reader);
+        case 82: return readWorkspaceClosed(reader);
+        case 83: return readWorkspaceOpened(reader);
         default: throw new Error(`Unknown Change tag ${tag}.`);
     }
 }
@@ -46739,6 +46755,18 @@ export function writeOfferedPageAdopted(writer: WireWriter, value: OfferedPageAd
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.tabId);
     writer.writeBool(value.shows);
+}
+
+export function readOfferedPageHeld(reader: WireReader): OfferedPageHeld {
+    const pageId = reader.readGuid();
+    const sourcePageId = reader.readGuid();
+    const workspaceId = reader.readGuid();
+    return { $kind: "OfferedPageHeld", pageId, sourcePageId, workspaceId };
+}
+export function writeOfferedPageHeld(writer: WireWriter, value: OfferedPageHeld): void {
+    writer.writeGuid(value.pageId);
+    writer.writeGuid(value.sourcePageId);
+    writer.writeGuid(value.workspaceId);
 }
 
 export function readOfferedWindowAdopted(reader: WireReader): OfferedWindowAdopted {

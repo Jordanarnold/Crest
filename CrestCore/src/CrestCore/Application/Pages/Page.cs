@@ -51,6 +51,10 @@ internal sealed class Page {
     internal DateTimeOffset? QuickWindowPromotionDeadline { get; set; }
     /// The tab waiting to take this live page after its engine surface moves.
     internal (Guid WindowId, Guid TabId)? PromotionDestination { get; set; }
+    /// The Quick Window's or Peek's page that opened this page with no
+    /// address it could load in place yet, and until when the core holds this
+    /// page out of sight for its first navigation; see `PageOffered`.
+    internal (Guid SourcePageId, DateTimeOffset Until)? HeldOffer { get; set; }
     internal bool HasQuickWindowFrame => WindowHandoff is not null || QuickWindowFrameId is not null;
     internal bool IsStandaloneQuickWindow => QuickWindowFrameId == WindowId;
     internal Guid NativeWindowId => QuickWindowFrameId ?? WindowId;

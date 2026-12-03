@@ -703,6 +703,7 @@ enum Change: Sendable {
     case linkPreferencesChanged(LinkPreferencesChanged)
     case navigationRecorded(NavigationRecorded)
     case offeredPageAdopted(OfferedPageAdopted)
+    case offeredPageHeld(OfferedPageHeld)
     case offeredWindowAdopted(OfferedWindowAdopted)
     case pageChanged(PageChanged)
     case pageOpened(PageOpened)
@@ -905,6 +906,11 @@ enum Change: Sendable {
     /// The `OfferedPageAdopted` this change carries, or nil for another member.
     var offeredPageAdopted: OfferedPageAdopted? {
         if case .offeredPageAdopted(let value) = self { value } else { nil }
+    }
+
+    /// The `OfferedPageHeld` this change carries, or nil for another member.
+    var offeredPageHeld: OfferedPageHeld? {
+        if case .offeredPageHeld(let value) = self { value } else { nil }
     }
 
     /// The `OfferedWindowAdopted` this change carries, or nil for another member.
@@ -3453,6 +3459,7 @@ extension Change {
         case .linkPreferencesChanged(let change): change.apply(to: state)
         case .navigationRecorded(let change): change.apply(to: state)
         case .offeredPageAdopted(let change): change.apply(to: state)
+        case .offeredPageHeld(let change): change.apply(to: state)
         case .offeredWindowAdopted(let change): change.apply(to: state)
         case .pageChanged(let change): change.apply(to: state)
         case .pageOpened(let change): change.apply(to: state)
@@ -3543,6 +3550,7 @@ extension Change {
         case .linkPreferencesChanged(let change): change.apply(to: core, in: &batch)
         case .navigationRecorded(let change): change.apply(to: core, in: &batch)
         case .offeredPageAdopted(let change): change.apply(to: core, in: &batch)
+        case .offeredPageHeld(let change): change.apply(to: core, in: &batch)
         case .offeredWindowAdopted(let change): change.apply(to: core, in: &batch)
         case .pageChanged(let change): change.apply(to: core, in: &batch)
         case .pageOpened(let change): change.apply(to: core, in: &batch)
@@ -3633,6 +3641,7 @@ extension Change {
         case .linkPreferencesChanged(let change): change.note(in: &receipts)
         case .navigationRecorded(let change): change.note(in: &receipts)
         case .offeredPageAdopted(let change): change.note(in: &receipts)
+        case .offeredPageHeld(let change): change.note(in: &receipts)
         case .offeredWindowAdopted(let change): change.note(in: &receipts)
         case .pageChanged(let change): change.note(in: &receipts)
         case .pageOpened(let change): change.note(in: &receipts)
@@ -9128,6 +9137,12 @@ struct OfferedPageAdopted: CoreChange, Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let shows: Bool
+}
+
+struct OfferedPageHeld: CoreChange, Equatable, Sendable {
+    let pageID: UUID
+    let sourcePageID: UUID
+    let workspaceID: UUID
 }
 
 struct OfferedWindowAdopted: CoreChange, Equatable, Sendable {

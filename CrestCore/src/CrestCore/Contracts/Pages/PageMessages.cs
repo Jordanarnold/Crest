@@ -51,6 +51,14 @@ public sealed record OfferedPageAdopted(Guid PageId, Guid WorkspaceId, Guid Wind
 public sealed record OfferedWindowAdopted(Guid PageId, Guid SourcePageId, Guid WorkspaceId, Guid WindowId, Guid SpaceId,
     string Url, bool SourceIsQuickWindow = false, Guid? ShellWindowId = null) : Change;
 
+/// The core holds the page `PageId` names, which the Quick Window's or
+/// Peek's page `SourcePageId` opened with no address it could load in place
+/// yet, out of sight in the workspace `WorkspaceId` until its first
+/// navigation decides where it goes. Whatever hosts the opener hosts the page
+/// without showing it, so its navigations reach the core, and lets it go on
+/// the `TransientPageClosed` that ends it.
+public sealed record OfferedPageHeld(Guid PageId, Guid SourcePageId, Guid WorkspaceId) : Change;
+
 /// A page moved to another owner, or its engine created, failed or closed it.
 public sealed record PageChanged(PageState Page) : Change;
 

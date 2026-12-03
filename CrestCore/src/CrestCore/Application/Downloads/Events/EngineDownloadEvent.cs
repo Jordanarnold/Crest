@@ -15,8 +15,12 @@ public abstract record EngineDownloadEvent(EngineDownload Download) : EngineEven
 
     #region Actions - Routing
 
-    internal sealed override void Route(CrestApp app, Engine engine, ChangeFeed changes) =>
+    /// A page held out of sight whose first navigation became this download
+    /// has nothing left to show, so it goes while the download goes on.
+    internal sealed override void Route(CrestApp app, Engine engine, ChangeFeed changes) {
         app.EngineDownloads.Report(this, engine, new EngineDownloadTurn(changes, app.Issue, app.Clock.Now));
+        app.Pages.ReleaseHeldDownload(Download.SourcePageId, new PageTurn(changes, app.Issue, app.ClosePreparations));
+    }
 
     #endregion
 }

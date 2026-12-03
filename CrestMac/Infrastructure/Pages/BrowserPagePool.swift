@@ -200,6 +200,7 @@ final class BrowserPagePool:
             bringForward()
         }
         core.followAdoptedWindows(self) { [weak self] in self?.popupWindowAdopted($0) }
+        core.followHeldPages(self) { [weak self] in self?.offeredPageHeld($0) }
         core.followClosedTransientPages(self) { [weak self] in self?.transientPageClosed($0) }
         host.showsTab = { [weak browser] spaceID, tabID in browser?.spaceModel(spaceID)?.shownTab(tabID) != nil }
     }
@@ -778,6 +779,27 @@ final class BrowserPagePool:
         guard closed.workspaceID == browser.window.workspaceID, let parked = host.takePopupWindowPage(closed.pageID)
         else { return }
         parked.release(keepingState: false)
+    }
+
+    /// Hosts, without showing it, the page the core holds for a Quick
+    /// Window's or Peek's page that opened an empty window, when this pool
+    /// routes that page: its navigations and downloads reach the core, which
+    /// ends it with a `TransientPageClosed` once its first navigation decides
+    /// where it goes. No window opens for it.
+    private func offeredPageHeld(_ held: OfferedPageHeld) {
+        guard held.workspaceID == browser.window.workspaceID,
+            host.livePages.first(where: { $0.corePage.id == held.sourcePageID })?.host === self,
+            let opened = browser.core.engines.host(held.pageID)
+        else { return }
+        guard let spaceID = browser.core.state.pages[held.pageID]?.spaceID, let space = browser.spaceModel(spaceID),
+            let page = makePage(space: space, presentation: .quickWindow, opened: opened)
+        else {
+            DiagnosticLog.popups.notice("No window hosts held popup page \(held.pageID); it goes")
+            opened.page.release(keepingState: false)
+            return
+        }
+        page.markOpenedAsPopup()
+        if !host.keepPopupWindowPage(page) { page.release(keepingState: false) }
     }
 
     /// Hosts the page the core adopted for a window a page asked for, when

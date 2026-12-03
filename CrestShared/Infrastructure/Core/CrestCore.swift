@@ -122,6 +122,9 @@ final class CrestCore {
     /// applied.
     private let broughtForwardFollowers = Followers<WindowBroughtForward>()
     private let windowAdoptionFollowers = Followers<OfferedWindowAdopted>()
+    /// Who hears each page the core holds out of sight for its first
+    /// navigation, once its batch is applied.
+    private let heldPageFollowers = Followers<OfferedPageHeld>()
     /// Who hears each Quick Window or Peek page the core closed, once its
     /// batch is applied.
     private let transientCloseFollowers = Followers<TransientPageClosed>()
@@ -429,6 +432,7 @@ final class CrestCore {
         if !batch.openedTabs.isEmpty { openedTabFollowers.send(batch.openedTabs) }
         if !batch.broughtForward.isEmpty { broughtForwardFollowers.send(batch.broughtForward) }
         if !batch.adoptedWindows.isEmpty { windowAdoptionFollowers.send(batch.adoptedWindows) }
+        if !batch.heldPages.isEmpty { heldPageFollowers.send(batch.heldPages) }
         if !batch.closedTransientPages.isEmpty { transientCloseFollowers.send(batch.closedTransientPages) }
         if let appearance = batch.deviceAppearance { appearanceFollowers.send([appearance]) }
         if !changes.isEmpty { changeFollowers.send([changes]) }
@@ -525,6 +529,14 @@ final class CrestCore {
     /// hosts the page shows it. The registration lasts as long as `owner`.
     func followAdoptedWindows(_ owner: AnyObject, _ handler: @escaping @MainActor (OfferedWindowAdopted) -> Void) {
         windowAdoptionFollowers.follow(owner, handler)
+    }
+
+    /// Calls `handler` with each page the core holds out of sight for its
+    /// first navigation, once its batch is applied, so the window that hosts
+    /// its opener hosts it unseen until a `TransientPageClosed` ends it. The
+    /// registration lasts as long as `owner`.
+    func followHeldPages(_ owner: AnyObject, _ handler: @escaping @MainActor (OfferedPageHeld) -> Void) {
+        heldPageFollowers.follow(owner, handler)
     }
 
     /// Calls `handler` with each Quick Window or Peek page the core closed,
